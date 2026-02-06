@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>War for the Crown: Intelligence Dossier</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Chosen Palette: Taldan Regal */
+        :root {
+            --color-bg: #F9F5E3; /* Parchment */
+            --color-primary: #4A2C2C; /* Deep Royal Red/Brown */
+            --color-secondary: #D4AF37; /* Gold */
+            --color-accent: #2C3E50; /* Slate Blue */
+            --color-text: #2D2D2D;
+        }
+        
+        body {
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            font-family: 'Lato', sans-serif;
+        }
+        
+        h1, h2, h3, h4, .cinzel {
+            font-family: 'Cinzel', serif;
+        }
+
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .card-shadow:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Chart Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        .tab-active {
+            border-bottom: 3px solid var(--color-primary);
+            color: var(--color-primary);
+            font-weight: 700;
+        }
+
+        .tab-inactive {
+            border-bottom: 3px solid transparent;
+            color: #718096;
+        }
+        
+        .tab-inactive:hover {
+            color: var(--color-primary);
+        }
+
+        .spoiler-blur {
+            filter: blur(4px);
+            user-select: none;
+            cursor: pointer;
+            transition: filter 0.3s;
+        }
+        
+        .spoiler-revealed {
+            filter: blur(0);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #C5A028; 
+            border-radius: 4px;
+        }
+    </style>
+
+    <!-- Application Structure Plan:
+         1. Header: Title and Global "DM Mode" Toggle (controls spoiler visibility).
+         2. Analytical Dashboard: Two visual charts summarizing the balance of power and asset types.
+         3. Faction Explorer (Tabs): The core interaction. Users select a faction (Loyalists, Imperialists, etc.) to see a grid of NPC cards.
+         4. NPC Detail View: Clicking a card opens a detailed view showing relationships, secrets, and role.
+         5. Relationship Matrix: A functional tool to select an NPC and see a filtered list of their specific allies and enemies.
+         This structure was chosen to allow GMs to quickly reference specific NPC data while also providing a high-level overview of the political landscape.
+    -->
+    
+    <!-- Visualization & Content Choices:
+         - Faction Power Balance (Doughnut Chart): Visualizes the relative strength/member count of each faction. Goal: Inform.
+         - Asset Type Distribution (Radar Chart): Compares factions based on Political, Military, and Subterfuge strength. Goal: Compare.
+         - Interactive NPC Cards: Replaces static lists. Goal: Organize & Inform.
+         - Relationship Cross-Referencer: Dynamic text filtering. Goal: Relationships.
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used (FontAwesome used for icons). NO Mermaid JS used. -->
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b-4 border-yellow-600 sticky top-0 z-50 shadow-md">
+        <div class="container mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center">
+            <div class="text-center md:text-left mb-4 md:mb-0">
+                <h1 class="text-3xl font-bold text-red-900">War for the Crown</h1>
+                <p class="text-sm text-gray-600 italic">Grand Campaign Intelligence Dossier</p>
+            </div>
+            
+            <div class="flex items-center space-x-4 bg-yellow-50 p-2 rounded-lg border border-yellow-200">
+                <span class="text-sm font-semibold text-gray-700">Clearance Level:</span>
+                <button id="mode-toggle" class="px-4 py-2 rounded bg-gray-200 text-gray-700 font-bold text-sm transition-colors hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-500">
+                    <i class="fas fa-user mr-2"></i>Player Safe
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow container mx-auto px-4 py-8 space-y-12">
+
+        <!-- Section 1: Strategic Overview (Charts) -->
+        <section class="animate-fade-in-up">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 border-l-4 border-red-800 pl-3 mb-2">Strategic Analysis</h2>
+                <p class="text-gray-600 max-w-4xl">
+                    The War for the Crown is not merely a clash of armies, but a complex intersection of political influence, subterfuge, and noble lineage. 
+                    The charts below analyze the current disposition of forces between the major claimants and the hidden third parties manipulating the conflict.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Chart 1: Faction Influence -->
+                <div class="bg-white p-6 rounded-lg card-shadow border border-gray-200">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4 text-center">Faction Weight & Influence</h3>
+                    <div class="chart-container">
+                        <canvas id="factionChart"></canvas>
+                    </div>
+                    <p class="text-xs text-center text-gray-500 mt-2">Relative accumulation of noble support and key agents.</p>
+                </div>
+
+                <!-- Chart 2: Asset Type Breakdown -->
+                <div class="bg-white p-6 rounded-lg card-shadow border border-gray-200">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4 text-center">Asset Specialization</h3>
+                    <div class="chart-container">
+                        <canvas id="typeChart"></canvas>
+                    </div>
+                    <p class="text-xs text-center text-gray-500 mt-2">Comparative strength in Politics, Military, and Subterfuge.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Faction Explorer -->
+        <section id="faction-explorer">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 border-l-4 border-red-800 pl-3 mb-2">Faction Dossiers</h2>
+                <p class="text-gray-600">
+                    Explore the key players within each major faction. Select a group below to view its members, their roles, and—if your clearance allows—their hidden agendas.
+                </p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex flex-wrap border-b border-gray-300 mb-6">
+                <button class="tab-btn tab-active px-6 py-3 font-medium transition-colors focus:outline-none" data-target="loyalists">
+                    <i class="fas fa-crown mr-2"></i>The Loyalists
+                </button>
+                <button class="tab-btn tab-inactive px-6 py-3 font-medium transition-colors focus:outline-none" data-target="imperialists">
+                    <i class="fas fa-chess-king mr-2"></i>The Imperialists
+                </button>
+                <button class="tab-btn tab-inactive px-6 py-3 font-medium transition-colors focus:outline-none" data-target="circle">
+                    <i class="fas fa-eye mr-2"></i>The Hidden Hand
+                </button>
+                <button class="tab-btn tab-inactive px-6 py-3 font-medium transition-colors focus:outline-none" data-target="lotheed">
+                    <i class="fas fa-shield-alt mr-2"></i>House Lotheed
+                </button>
+                <button class="tab-btn tab-inactive px-6 py-3 font-medium transition-colors focus:outline-none" data-target="wildcards">
+                    <i class="fas fa-mask mr-2"></i>Wildcards
+                </button>
+            </div>
+
+            <!-- Content Area -->
+            <div id="faction-content" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Cards injected via JS -->
+            </div>
+        </section>
+
+        <!-- Section 3: Relationship Matrix -->
+        <section class="bg-white p-8 rounded-lg card-shadow border border-yellow-200">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 border-l-4 border-red-800 pl-3 mb-2">Relationship Cross-Reference</h2>
+                <p class="text-gray-600 mb-4">
+                    Select a key figure to analyze their known associates and declared enemies. This tool is vital for understanding the web of alliances in the Senate and beyond.
+                </p>
+                
+                <div class="relative max-w-md">
+                    <label for="npc-select" class="block text-sm font-bold text-gray-700 mb-1">Select Subject:</label>
+                    <select id="npc-select" class="block w-full bg-gray-50 border border-gray-300 text-gray-900 py-2 px-3 rounded leading-tight focus:outline-none focus:bg-white focus:border-yellow-500 transition duration-150 ease-in-out">
+                        <option value="">-- Choose an NPC --</option>
+                        <!-- Options injected via JS -->
+                    </select>
+                </div>
+            </div>
+
+            <div id="relationship-display" class="hidden grid grid-cols-1 md:grid-cols-2 gap-8 mt-6">
+                <!-- Allies Column -->
+                <div class="bg-green-50 p-4 rounded border border-green-200">
+                    <h3 class="text-green-800 font-bold mb-3 flex items-center">
+                        <i class="fas fa-handshake mr-2"></i>Known Allies
+                    </h3>
+                    <ul id="allies-list" class="space-y-2 text-sm text-gray-700"></ul>
+                </div>
+
+                <!-- Enemies Column -->
+                <div class="bg-red-50 p-4 rounded border border-red-200">
+                    <h3 class="text-red-800 font-bold mb-3 flex items-center">
+                        <i class="fas fa-swords mr-2"></i>Rivals & Threats
+                    </h3>
+                    <ul id="enemies-list" class="space-y-2 text-sm text-gray-700"></ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8 mt-8">
+        <div class="container mx-auto px-4 text-center">
+            <p class="cinzel text-lg mb-2">War for the Crown</p>
+            <p class="text-xs text-gray-400">Pathfinder RPG Campaign Aid. Generated based on source reports.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- State Management ---
+        const state = {
+            dmMode: false,
+            currentFaction: 'loyalists'
+        };
+
+        // --- Data Source ---
+        const factions = {
+            loyalists: {
+                name: "The Loyalists",
+                desc: "Supporters of Princess Eutropia, favoring reform, ending primogeniture, and investment in the common citizenry.",
+                members: [
+                    { id: 'eutropia', name: 'Princess Eutropia Stachys', title: 'Claimant to the Throne', role: 'Leader', icon: 'fa-chess-queen', secret: null, desc: 'Seeks to become the first Grand Princess of Taldor. Reformist.' },
+                    { id: 'martella', name: 'Martella Lotheed', title: 'Royal Spymaster', role: 'Intelligence', icon: 'fa-user-secret', secret: 'Disowned by House Lotheed; lacks magic.', desc: 'The players\' primary handler. Sharp, cynical, and utterly loyal to Eutropia.' },
+                    { id: 'carrius', name: 'Prince Carrius Stachys', title: 'Resurrected Brother', role: 'Figurehead', icon: 'fa-child', secret: 'The Twilight Child (Vessel for the Circle)', desc: 'Eutropia\'s younger brother, miraculously returned from the dead.' },
+                    { id: 'okerra', name: 'Baron Nicolaus Okerra', title: 'Baron of Meratt', role: 'Military', icon: 'fa-shield-alt', secret: null, desc: 'A steadfast military ally and moral compass from the countryside.' },
+                    { id: 'gloriana', name: 'Lady Gloriana Morilla', title: 'Pathfinder Liaison', role: 'Diplomat', icon: 'fa-globe', secret: null, desc: 'Secures Pathfinder Society aid for the crown in exchange for stability.' }
+                ]
+            },
+            imperialists: {
+                name: "The Imperialists",
+                desc: "Nationalists focused on tradition, human supremacy, and restoring Taldor's military glory through conquest.",
+                members: [
+                    { id: 'pythareus', name: 'Maxillar Pythareus', title: 'High Strategos', role: 'Leader', icon: 'fa-chess-king', secret: null, desc: 'Believes Taldor needs a military dictator to survive.' },
+                    { id: 'milon', name: 'Milon Jeroth', title: 'Mercenary Spymaster', role: 'Intelligence', icon: 'fa-user-ninja', secret: 'Rakshasa Agent for the Immaculate Circle', desc: 'Officially serves Pythareus, but his advice often leads to chaos.' },
+                    { id: 'solari', name: 'Grand Duchess Solari', title: 'Senator of Ligos', role: 'Political', icon: 'fa-gavel', secret: null, desc: 'Hardliner supporter of military expansionism.' },
+                    { id: 'merrosett', name: 'Count Merrosett IV', title: 'Senator of Porthmos', role: 'Political', icon: 'fa-balance-scale', secret: 'Potential Defector', desc: 'A wavering vote in the Senate who can be swayed.' }
+                ]
+            },
+            circle: {
+                name: "The Immaculate Circle",
+                desc: "A secret cult manipulating the civil war from the shadows to install a puppet god-king.",
+                members: [
+                    { id: 'panivar', name: 'Panivar Lotheed', title: 'The Immortal Leader', role: 'Mastermind', icon: 'fa-skull', secret: 'Martella\'s Great-Grand Uncle (Lich-like entity)', desc: 'Has manipulated House Lotheed and Taldor for generations.' },
+                    { id: 'twilight', name: 'The Twilight Child', title: 'The Vessel', role: 'Weapon', icon: 'fa-ghost', secret: 'Occupying Prince Carrius\'s body', desc: 'Intended to house the spirits of past emperors.' },
+                    { id: 'milon_c', name: 'Milon Jeroth', title: 'Circle Agent', role: 'Infiltrator', icon: 'fa-user-ninja', secret: 'Rakshasa', desc: 'The Circle\'s eyes within the Pythareus camp.' }
+                ]
+            },
+            lotheed: {
+                name: "House Lotheed",
+                desc: "The ruling family of Meratt County and bitter rivals to Martella and the PCs early in the campaign.",
+                members: [
+                    { id: 'bartelby', name: 'Count Bartelby Lotheed', title: 'Family Head', role: 'Noble', icon: 'fa-hat-wizard', secret: null, desc: 'Arrogant wizard-noble who despises his sister Martella.' },
+                    { id: 'malphene', name: 'Dame Malphene Trant', title: 'The Enforcer', role: 'Warrior', icon: 'fa-fist-raised', secret: null, desc: 'Bartelby\'s cousin and physical threat to the PCs.' }
+                ]
+            },
+            wildcards: {
+                name: "Third Parties",
+                desc: "Independent organizations and figures that can sway the tide of war.",
+                members: [
+                    { id: 'lionblades', name: 'The Lion Blades', title: 'Bardic Assassins', role: 'Spies', icon: 'fa-music', secret: null, desc: 'Loyal to the Nation, not the Crown. Neutral recruiters.' },
+                    { id: 'silence', name: 'Brotherhood of Silence', title: 'Thieves Guild', role: 'Criminal', icon: 'fa-coins', secret: null, desc: 'Mercenaries often hired by the Imperialists.' },
+                    { id: 'nightswan', name: 'The Night Swan', title: 'Vigilante', role: 'Rebel', icon: 'fa-crow', secret: 'Local noble in disguise', desc: 'Opposes noble corruption; initially distrusts Eutropia.' }
+                ]
+            }
+        };
+
+        const relationships = {
+            'eutropia': { allies: ['Martella Lotheed', 'Baron Okerra', 'Lady Morilla'], enemies: ['Maxillar Pythareus', 'Grand Duchess Solari'] },
+            'martella': { allies: ['Princess Eutropia', 'The PCs'], enemies: ['Count Bartelby Lotheed', 'Panivar Lotheed'] },
+            'carrius': { allies: ['Princess Eutropia (Ostensibly)'], enemies: ['None (Publicly)'] },
+            'pythareus': { allies: ['Milon Jeroth', 'Grand Duchess Solari'], enemies: ['Princess Eutropia'] },
+            'milon': { allies: ['Panivar Lotheed (True Master)'], enemies: ['Princess Eutropia', 'Maxillar Pythareus (Eventually)'] },
+            'bartelby': { allies: ['Dame Malphene Trant'], enemies: ['Martella Lotheed'] },
+            'panivar': { allies: ['Milon Jeroth', 'The Twilight Child'], enemies: ['Anyone seeking stability'] },
+            'nightswan': { allies: ['Commoners of Meratt'], enemies: ['Count Bartelby Lotheed', 'Nobility'] }
+        };
+
+        // --- Core Interaction Handling ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            renderFactionContent(state.currentFaction);
+            populateNPCSelect();
+            
+            // Tab Switching
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    // Update tab styles
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.classList.remove('tab-active', 'border-yellow-600', 'text-red-900');
+                        b.classList.add('tab-inactive');
+                    });
+                    const activeBtn = e.currentTarget;
+                    activeBtn.classList.remove('tab-inactive');
+                    activeBtn.classList.add('tab-active');
+
+                    // Update State & Render
+                    state.currentFaction = activeBtn.dataset.target;
+                    renderFactionContent(state.currentFaction);
+                });
+            });
+
+            // Toggle Mode
+            const toggleBtn = document.getElementById('mode-toggle');
+            toggleBtn.addEventListener('click', () => {
+                state.dmMode = !state.dmMode;
+                updateModeUI(toggleBtn);
+                renderFactionContent(state.currentFaction); // Re-render to show/hide secrets
+            });
+
+            // Relationship Select
+            document.getElementById('npc-select').addEventListener('change', (e) => {
+                renderRelationships(e.target.value);
+            });
+        });
+
+        function updateModeUI(btn) {
+            if (state.dmMode) {
+                btn.innerHTML = '<i class="fas fa-dungeon mr-2"></i>DM Eyes Only';
+                btn.classList.remove('bg-gray-200', 'text-gray-700');
+                btn.classList.add('bg-red-800', 'text-white');
+            } else {
+                btn.innerHTML = '<i class="fas fa-user mr-2"></i>Player Safe';
+                btn.classList.add('bg-gray-200', 'text-gray-700');
+                btn.classList.remove('bg-red-800', 'text-white');
+            }
+        }
+
+        function renderFactionContent(factionKey) {
+            const container = document.getElementById('faction-content');
+            container.innerHTML = ''; // Clear
+            
+            const faction = factions[factionKey];
+            
+            // Render Description Header (Optional)
+            // container.insertAdjacentHTML('beforebegin', `<p class="w-full col-span-full mb-4 text-gray-600 italic">${faction.desc}</p>`);
+
+            faction.members.forEach(npc => {
+                const hasSecret = npc.secret !== null;
+                const showSecret = state.dmMode;
+                
+                let secretHtml = '';
+                if (hasSecret) {
+                    if (showSecret) {
+                        secretHtml = `
+                            <div class="mt-3 pt-3 border-t border-red-100 bg-red-50 p-2 rounded">
+                                <span class="text-xs font-bold text-red-800 uppercase tracking-wide">Secret Reality:</span>
+                                <p class="text-sm text-red-900 font-semibold">${npc.secret}</p>
+                            </div>
+                        `;
+                    } else {
+                        secretHtml = `
+                            <div class="mt-3 pt-3 border-t border-gray-100">
+                                <span class="text-xs font-bold text-gray-400 uppercase tracking-wide">Classified Info:</span>
+                                <div class="w-full h-6 bg-gray-200 rounded mt-1 spoiler-blur" title="Enable DM Mode to view"></div>
+                            </div>
+                        `;
+                    }
+                }
+
+                const card = document.createElement('div');
+                card.className = 'bg-white p-5 rounded-lg card-shadow border border-gray-100 flex flex-col h-full';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between mb-2">
+                        <div>
+                            <h3 class="font-bold text-lg text-gray-800 cinzel">${npc.name}</h3>
+                            <span class="text-xs font-semibold text-yellow-600 uppercase tracking-wider">${npc.title}</span>
+                        </div>
+                        <div class="bg-gray-100 p-2 rounded-full text-gray-600">
+                            <i class="fas ${npc.icon} text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <span class="inline-block bg-gray-100 rounded-full px-3 py-1 text-xs font-semibold text-gray-700 mr-2 mb-2">
+                            ${npc.role}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600 flex-grow">${npc.desc}</p>
+                    ${secretHtml}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function populateNPCSelect() {
+            const select = document.getElementById('npc-select');
+            // Flatten NPCs for the list
+            Object.values(factions).forEach(faction => {
+                faction.members.forEach(npc => {
+                    // Only add if they exist in relationships map
+                    if(relationships[npc.id]) {
+                        const option = document.createElement('option');
+                        option.value = npc.id;
+                        option.textContent = npc.name;
+                        select.appendChild(option);
+                    }
+                });
+            });
+        }
+
+        function renderRelationships(npcId) {
+            const display = document.getElementById('relationship-display');
+            const alliesList = document.getElementById('allies-list');
+            const enemiesList = document.getElementById('enemies-list');
+
+            if (!npcId) {
+                display.classList.add('hidden');
+                return;
+            }
+
+            display.classList.remove('hidden');
+            alliesList.innerHTML = '';
+            enemiesList.innerHTML = '';
+
+            const rels = relationships[npcId];
+
+            if (rels.allies) {
+                rels.allies.forEach(ally => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span class="w-2 h-2 bg-green-500 rounded-full inline-block mr-2"></span>${ally}`;
+                    alliesList.appendChild(li);
+                });
+            }
+
+            if (rels.enemies) {
+                rels.enemies.forEach(enemy => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span class="w-2 h-2 bg-red-500 rounded-full inline-block mr-2"></span>${enemy}`;
+                    enemiesList.appendChild(li);
+                });
+            }
+        }
+
+        // --- Chart Initialization ---
+        function initCharts() {
+            // Chart 1: Faction Weight
+            const ctx1 = document.getElementById('factionChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Loyalists', 'Imperialists', 'Immaculate Circle', 'Independents'],
+                    datasets: [{
+                        data: [40, 35, 15, 10], // Arbitrary weight based on narrative power
+                        backgroundColor: [
+                            '#D4AF37', // Gold (Loyalists)
+                            '#4A2C2C', // Dark Red (Imperialists)
+                            '#2C3E50', // Dark Blue/Slate (Circle)
+                            '#718096'  // Grey (Independents)
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+
+            // Chart 2: Asset Type (Radar)
+            const ctx2 = document.getElementById('typeChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'radar',
+                data: {
+                    labels: ['Political Influence', 'Military Might', 'Subterfuge', 'Magic', 'Popular Support'],
+                    datasets: [
+                        {
+                            label: 'Loyalists',
+                            data: [70, 40, 60, 30, 80],
+                            borderColor: '#D4AF37',
+                            backgroundColor: 'rgba(212, 175, 55, 0.2)',
+                        },
+                        {
+                            label: 'Imperialists',
+                            data: [80, 90, 50, 40, 30],
+                            borderColor: '#4A2C2C',
+                            backgroundColor: 'rgba(74, 44, 44, 0.2)',
+                        },
+                         {
+                            label: 'Hidden Hand',
+                            data: [90, 20, 100, 95, 10],
+                            borderColor: '#2C3E50',
+                            backgroundColor: 'rgba(44, 62, 80, 0.2)',
+                            hidden: true // Hidden by default to avoid spoilers visually
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#ddd' },
+                            grid: { color: '#eee' },
+                            pointLabels: { font: { size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
